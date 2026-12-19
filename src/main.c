@@ -45,6 +45,13 @@ typedef struct {
 	usize cap;
 } Ast_List_Builder;
 
+typedef enum { VAL_ERR, VAL_NIL, VAL_NUM } Value_Type;
+typedef struct {
+	Value_Type type;
+	union { f64 num; } as;
+} Value;
+#define val_err (Value){ .type = VAL_ERR };
+
 static void al_push(Ast_List_Builder *b, Ast *a) {
 	if (b->count == b->cap) {
 		b->cap = b->cap ? b->cap * 2 : 8;
@@ -352,10 +359,6 @@ static Ast *new_ast_assign(Ast *target, Ast *value) {
 	return a;
 }
 
-static Ast *parse_program() {	
-	return parse_stmt();
-}
-
 void print_ast(const Ast* a, int d) {
 	for (int i = 0; i < d; i++) {
 		fputs("  ", stderr);
@@ -410,13 +413,6 @@ void print_ast(const Ast* a, int d) {
 	
 }
 
-typedef enum { VAL_ERR, VAL_NIL, VAL_NUM } Value_Type;
-typedef struct {
-	Value_Type type;
-	union { f64 num; } as;
-} Value;
-#define val_err (Value){ .type = VAL_ERR };
-
 static Value eval(const Ast *a) {
 	switch (a->kind) {
 		case AST_NUM:
@@ -451,8 +447,40 @@ static Value eval(const Ast *a) {
 			*ht_put(&ht, name) = x;
 			return (Value){ .type = VAL_NIL };
 		}
+
+		case AST_ID: {
+			usize len = a->as.id.len;
+			char* name = malloc(len + 1);
+			memcpy(name, a->as.id.name, len);
+			name[len] = '\0';
+			f64 **x = ht_find(&ht, name);
+			free(name);
+			return (Value){ .type = VAL_NUM, .as.num = **x };
+		}
 	}	
 	return val_err;
+}
+
+static void execute() {	
+	int i = 0;
+	for (;;) {
+		Ast* a = parse_stmt();
+		if (a == nil) break;
+		
+		print_ast(a, 0);
+		Value v = eval(a);
+		if (v.type == VAL_ERR) return 1;
+		
+		if (i == 0) {
+			f64 **x = ht_find(&ht, "a");
+			log("%g", **x); 
+		} else {
+			f64 **x = ht_find(&ht, "b");
+			log("%g", **x); 
+		}
+
+		i++;
+	}
 }
 
 /*
@@ -477,13 +505,7 @@ int main(int argc, char **argv) {
 	lexer.end = src + len;
 	lexer.line = 1;
 	parser_advance();
-	Ast* a = parse_program();
-	
-	print_ast(a, 0);
-	Value v = eval(a);
-	if (v.type == VAL_ERR) return 1;
-	f64 **av = ht_find(&ht, "a");
-	log("%g", **av); 
+	execute();
 
 
 	
