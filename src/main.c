@@ -1,10 +1,34 @@
 #define ARENA_IMPLEMENTATION
-#include <stdio.h>
+#define HT_IMPLEMENTATION
 #include <stdlib.h>
+#include <string.h>
 #include "base.h"
 #include "token.h"
 #include "arena.h"
 #include "ast.h"
+#include "ht.h"
+
+static Ast *parse_stmt();
+static Ast *parse_block();
+static Ast *parse_return();
+static Ast *parse_expr();
+static Ast *parse_primary();
+static Ast *new_ast();
+static Ast *new_ast_assign(Ast *target, Ast *value);
+static bool token_match(Token_Type t);
+static bool token_expect(Token_Type t);
+
+static Arena arena = {0};
+static Arena *arena_ptr = &arena;
+
+void *ralloc(usize size) {
+	assert(arena_ptr);
+	return arena_alloc(arena_ptr, size);
+}
+
+static Ht(const char *, void *) ht = {
+	.hasheq = ht_cstr_hasheq,
+};
 
 typedef struct {
 	const char *src;
@@ -14,6 +38,33 @@ typedef struct {
 } Lexer;
 static Lexer lexer;
 static Token cur;
+
+typedef struct {
+	Ast **items;
+	usize count;
+	usize cap;
+} Ast_List_Builder;
+
+static void al_push(Ast_List_Builder *b, Ast *a) {
+	if (b->count == b->cap) {
+		b->cap = b->cap ? b->cap * 2 : 8;
+		b->items = realloc(b->items, b->cap * sizeof(Ast *));
+	}
+	b->items[b->count++] = a;
+}
+
+static Ast_List al_finish(Ast_List_Builder *b) {
+	Ast_List out = { nil, 0 };	
+	if (b->count == 0) {
+		free(b->items);
+		return out;
+	}	
+	out.items = ralloc(b->count);
+	memcpy(out.items, b->items, b->count * sizeof(Ast *));
+	out.count = b->count;
+	free(b->items);
+	return out;
+}
 
 char *read_file(const char *path, usize *out_len) {
 	FILE *f = fopen(path, "rb");
@@ -107,7 +158,7 @@ Token lexer_next() {
 		case '/': return make_token(TOK_SLASH, start);
 		case '(': return make_token(TOK_LPAR, start);
 		case ')': return make_token(TOK_RPAR, start);
-		case '=': return make_token(TOK_EQ, start);
+		case '=': return make_token(TOK_ASSIGN, start);
 		case '^': return make_token(TOK_POW, start);
 		case '@': return make_token(TOK_DOG, start);
 		case ';': return make_token(TOK_SEMI, start);
@@ -123,24 +174,59 @@ void parser_advance() {
 void token_print(const Token *t) {
 	log("%4d %-7s '%.*s'", t->line, token_name(t->type), (int)t->len, t->start);
 }
-	
-static Arena arena = {0};
-static Arena *arena_ptr = &arena;
-
-void *alloc(usize size) {
-	assert(arena_ptr);
-	return arena_alloc(arena_ptr, size);
-}
 
 Ast *parse_primary() {
 	if (cur.type == TOK_NUM) {
-		Ast *n = alloc(sizeof(Ast));
-		n->kind = AST_NUM;
-		n->as.num.value = strtod(cur.start, nil);
+		Ast *a = new_ast(AST_NUM);
+		a->as.num.value = strtod(cur.start, nil);
 		parser_advance();
-		return n;
+		return a;
 	}
-	log("parse_primary expects num");
+
+	if (cur.type == TOK_ID) {
+		Ast *a = new_ast(AST_ID);
+		a->as.id.name = cur.start;
+		a->as.id.len  = cur.len;
+		parser_advance();
+
+		// function call
+		if (cur.type == TOK_LPAR) {
+			parser_advance();
+			Ast_List_Builder args = {0};
+			if (cur.type != TOK_RPAR) {
+				for (;;) {
+					Ast *arg = parse_expr();
+					if (!arg) { free(args.items); return nil; }
+					al_push(&args, arg);
+					if (!token_match(TOK_COMMA)) break;
+				}
+			}
+			if (!token_expect(TOK_RPAR)) { free(args.items); return nil; }
+			Ast *call = new_ast(AST_CALL);
+			call->as.call.callee = a;
+			call->as.call.args = al_finish(&args);
+			return call;
+		}
+		
+		return a;
+	}
+
+	if (token_match(TOK_LPAR)) {
+		Ast *e = parse_expr();
+		if (!e || !token_expect(TOK_RPAR)) return nil;
+		return e;
+	}
+
+	if (token_match(TOK_FN)) {
+		if (!token_expect(TOK_LPAR)) return nil;
+		if (!token_expect(TOK_RPAR)) return nil;  // @todo params handling will be here
+		Ast *body = parse_block();
+		Ast *fn = new_ast(AST_FN);
+		fn->as.fn.body = body;
+		return fn;
+	}
+	
+	log("unexpected token %s", token_name(cur.type));
 	return nil;
 }
 
@@ -152,7 +238,7 @@ Ast *parse_mul() {
 		parser_advance();
 		Ast *right = parse_primary();
 		if (!right) return nil;
-		Ast *n = alloc(sizeof(Ast));
+		Ast *n = ralloc(sizeof(Ast));
 		n->kind = AST_BINOP;
 		n->as.binop.lhs = left;
 		n->as.binop.rhs = right;
@@ -170,7 +256,7 @@ Ast *parse_add() {
 		parser_advance();
 		Ast *right = parse_mul();
 		if (!right) return nil;
-		Ast *n = alloc(sizeof(Ast));
+		Ast *n = ralloc(sizeof(Ast));
 		n->kind = AST_BINOP;
 		n->as.binop.lhs = left;
 		n->as.binop.rhs = right;
@@ -180,53 +266,203 @@ Ast *parse_add() {
 	return left;
 }
 
-void print_ast(const Ast* n, int d) {
-	for (int i = 0; i < d; i++) {
-		fputs(" ", stderr);
-	}
-	if (n->kind == AST_NUM) log("NUM %f", n->as.num.value);
-	else {
-		log("BINOP %s", token_name(n->as.binop.op));
-		print_ast(n->as.binop.lhs, d + 1);
-		print_ast(n->as.binop.rhs, d + 1);
-	}
+// if current token is t, consume and return true, otherwise just return false
+static bool token_match(Token_Type t) {
+	if (cur.type != t) return false;
+	parser_advance();
+	return true;
 }
 
-typedef enum { VAL_NUM } Value_Type;
+// is current token is t, consume and return true, otherwise error and return false 
+static bool token_expect(Token_Type t) {
+	if (cur.type != t) {
+		log("expected token %s, got %s", token_name(t), token_name(cur.type));
+		return false;
+	}	
+	parser_advance();
+	return true;
+}
+
+static Ast *parse_expr() {
+	return parse_add();	
+}
+
+static Ast *parse_stmt() {
+	if (token_match(TOK_RETURN)) return parse_return();
+	if (cur.type == TOK_LBRACE) return parse_block();
+
+	Ast *e = parse_expr();
+	if (!e) return nil;
+
+	if (token_match(TOK_ASSIGN)) {
+		Ast *v = parse_expr();
+		if (!v) return nil;
+		token_match(TOK_SEMI);
+		return new_ast_assign(e, v);
+	}
+	token_match(TOK_SEMI);
+	return e;
+}
+
+static Ast *parse_block() {
+	if (!token_expect(TOK_LBRACE)) return nil;
+	Ast_List_Builder b = {0};
+	while (cur.type != TOK_RBRACE && cur.type != TOK_EOF) {
+		Ast *s = parse_stmt();
+		if (!s) {
+			free(b.items);
+			return nil;
+		}
+		al_push(&b, s);
+	}
+	if (!token_expect(TOK_RBRACE)) {
+		free(b.items);
+		return nil;
+	}
+	Ast *a = new_ast(AST_BLOCK);
+	a->as.block.stmts = al_finish(&b);
+	return a;
+}
+
+static Ast *parse_return() {
+	Ast *v = parse_expr(); 
+	Ast *a = new_ast(AST_RETURN);	
+	a->as.ret.value = v;
+	return a;
+}
+
+static Ast *new_ast(Ast_Kind k) {
+	Ast *a = ralloc(sizeof(Ast));
+	a->kind = k;
+	return a;
+}
+
+static Ast *new_ast_binop(Token_Type op, Ast *l, Ast *r) {
+	Ast *a = new_ast(AST_BINOP);	
+	a->as.binop.lhs = l;
+	a->as.binop.rhs = r;
+	a->as.binop.op  = op;
+	return a;
+}
+
+static Ast *new_ast_assign(Ast *target, Ast *value) {
+	Ast *a = new_ast(AST_ASSIGN);	
+	a->as.assign.target = target;
+	a->as.assign.value = value;
+	return a;
+}
+
+static Ast *parse_program() {	
+	return parse_stmt();
+}
+
+void print_ast(const Ast* a, int d) {
+	for (int i = 0; i < d; i++) {
+		fputs("  ", stderr);
+	}
+
+	switch (a->kind) {
+		case AST_NUM:
+			log("NUM %g", a->as.num.value);
+			break;
+		case AST_BINOP:
+			log("BINOP %s", token_name(a->as.binop.op));
+			print_ast(a->as.binop.lhs, d + 1);
+			print_ast(a->as.binop.rhs, d + 1);
+			break;
+		case AST_ID:
+			log("ID %.*s", a->as.id.len, a->as.id.name);
+			break;
+		case AST_ASSIGN:
+			log("ASSIGN");
+			print_ast(a->as.assign.target, d + 1);
+			print_ast(a->as.assign.value, d + 1);
+			break;
+		case AST_FN:
+			log("FN params=%zu", a->as.fn.params.count);
+			for (usize i = 0; i < a->as.fn.params.count; i++) {
+				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);
+				fputs("PARAM ", stderr);
+				print_ast(a->as.fn.params.items[i], d);
+			}
+			print_ast(a->as.fn.body, d + 1);
+			break;
+		case AST_BLOCK:
+			log("BLOCK");
+			for (usize i = 0; i < a->as.fn.params.count; i++) {
+				print_ast(a->as.block.stmts.items[i], d + 1);
+			}
+			break;
+		case AST_RETURN:
+			log("RETURN"); 
+			print_ast(a->as.ret.value, d + 1);
+			break;
+		case AST_CALL:
+			log("CALL args=%zu", a->as.call.args.count);
+			print_ast(a->as.call.callee, d + 1);
+			for (usize i = 0; i < a->as.call.args.count; i++) {
+				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);
+				fputs("ARG ", stderr);
+				print_ast(a->as.call.args.items[i], d);
+			}
+			break;
+	}
+	
+}
+
+typedef enum { VAL_ERR, VAL_NIL, VAL_NUM } Value_Type;
 typedef struct {
 	Value_Type type;
 	union { f64 num; } as;
 } Value;
+#define val_err (Value){ .type = VAL_ERR };
 
-bool eval(const Ast *n, Value *out) {
-	switch (n->kind) {
+static Value eval(const Ast *a) {
+	switch (a->kind) {
 		case AST_NUM:
-			out->type = VAL_NUM;
-			out->as.num = n->as.num.value;
-			return true;
+			return (Value){ .type = VAL_NUM, .as.num = a->as.num.value };
 
-		case AST_BINOP: {
-			Value l, r;
-			if (!eval(n->as.binop.lhs, &l)) return false;
-			if (!eval(n->as.binop.rhs, &r)) return false;
+        case AST_BINOP: {
+            Value l = eval(a->as.binop.lhs);
+            Value r = eval(a->as.binop.rhs);
+            f64 x = l.as.num, y = r.as.num;
+            switch (a->as.binop.op) {
+                case TOK_PLUS:  return (Value){ .type = VAL_NUM, .as.num = x + y };
+                case TOK_MINUS: return (Value){ .type = VAL_NUM, .as.num = x - y };
+                case TOK_STAR:  return (Value){ .type = VAL_NUM, .as.num = x * y };
+                case TOK_SLASH: return (Value){ .type = VAL_NUM, .as.num = y == 0 ? 0 : x / y };
+            }
+			return val_err;
+        }
 
-			out->type = VAL_NUM;
-			switch (n->as.binop.op) {
-				case TOK_PLUS:  out->as.num = l.as.num + r.as.num; return true;	
-				case TOK_MINUS: out->as.num = l.as.num - r.as.num; return true;	
-				case TOK_STAR:  out->as.num = l.as.num * r.as.num; return true;	
-				case TOK_SLASH: {
-					if (r.as.num == 0) log("division by zero"); return false;
-					out->as.num = l.as.num / r.as.num;
-					return true;
-				} 
-				default: return false;
+		case AST_ASSIGN: {
+			assert(a->as.assign.target->kind == AST_ID);
+			// memcpy(, a->as.assign.target->as.id.name, a->as.assign.target->as.id.len);
+			Value v = eval(a->as.assign.value);
+			if (v.type == VAL_ERR) {
+				return v;
 			}
+			usize len = a->as.assign.target->as.id.len;
+			char* name = ralloc(len + 1);
+			memcpy(name, a->as.assign.target->as.id.name, len);
+			name[len] = '\0';
+			f64 *x = ralloc(sizeof(f64));
+			*x = v.as.num;  
+			*ht_put(&ht, name) = x;
+			return (Value){ .type = VAL_NIL };
 		}
 	}	
-	return false;
+	return val_err;
 }
 
+/*
+Call chain:
+	parse_program
+	 └─ parse_stmt (loop until EOF)
+	     ├─ parse_block  → parse_stmt (loop until })
+	     ├─ parse_expr   → parse_add → parse_mul → parse_unary → parse_postfix → parse_primary
+	     └─ ...
+*/
 int main(int argc, char **argv) {
 	if (argc < 2) {
 		return 1;
@@ -241,16 +477,13 @@ int main(int argc, char **argv) {
 	lexer.end = src + len;
 	lexer.line = 1;
 	parser_advance();
-	Ast* a = parse_add();
+	Ast* a = parse_program();
+	
 	print_ast(a, 0);
-	Value v;
-	bool ok = eval(a, &v);
-	if (!ok) {
-		return 1;
-	}
-	log("%f", v.as.num); 
-
-
+	Value v = eval(a);
+	if (v.type == VAL_ERR) return 1;
+	f64 **av = ht_find(&ht, "a");
+	log("%g", **av); 
 
 
 	

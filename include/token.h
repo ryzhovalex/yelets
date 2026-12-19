@@ -4,8 +4,8 @@
 typedef enum {
 	TOK_NUM,
 	TOK_ID,
-	TOK_LBRACKET,
-	TOK_RBRACKET,
+	TOK_LBRACE,
+	TOK_RBRACE,
 	TOK_LPAR,
 	TOK_RPAR,
 	TOK_QUOTE,
@@ -15,8 +15,11 @@ typedef enum {
 	TOK_TRUE,
 	TOK_FALSE,
 	TOK_NIL,
+	TOK_RETURN,
+	TOK_ASSIGN,
+	TOK_BLOCK,
+	TOK_COMMA,
 	
-	// keywords
 	TOK_DOG,
 	TOK_FN,
 	TOK_IF,
@@ -24,7 +27,6 @@ typedef enum {
 	TOK_WHILE,
 	TOK_FOR,
 
-	// operators
 	TOK_PLUS,
 	TOK_PLUSEQ,
 	TOK_PLUSPLUS,
@@ -37,7 +39,6 @@ typedef enum {
 	TOK_SLASHEQ,
 	TOK_PERCENT,
 	TOK_PERCENTEQ,
-	TOK_EQ,
 	TOK_EQEQ,
 	TOK_BANG,
 	TOK_BANGEQ,
@@ -50,7 +51,6 @@ typedef enum {
 	TOK_POW,
 	TOK_POWQ,
 	
-	// structural
 	TOK_EOF,
 	TOK_ERR,
 } Token_Type;
@@ -67,8 +67,8 @@ static const char *token_name(Token_Type t) {
 		
 		case TOK_NUM: return "NUM";
 		case TOK_ID: return "ID";
-		case TOK_LBRACKET: return "LBRACKET";
-		case TOK_RBRACKET: return "RBRACKET";
+		case TOK_LBRACE: return "LBRACE";
+		case TOK_RBRACE: return "RBRACE";
 		case TOK_LPAR: return "LPAR";
 		case TOK_RPAR: return "RPAR";
 		case TOK_QUOTE: return "QUOTE";
@@ -78,8 +78,10 @@ static const char *token_name(Token_Type t) {
 		case TOK_TRUE: return "TRUE";
 		case TOK_FALSE: return "FALSE";
 		case TOK_NIL: return "NIL";
+		case TOK_COMMA: return "COMMA";
+		case TOK_ASSIGN: return "ASSIGN";
+		case TOK_BLOCK: return "BLOCK";
 		
-		// keywords
 		case TOK_DOG: return "DOG";
 		case TOK_FN: return "FN";
 		case TOK_IF: return "IF";
@@ -87,7 +89,6 @@ static const char *token_name(Token_Type t) {
 		case TOK_WHILE: return "WHILE";
 		case TOK_FOR: return "FOR";
 	
-		// operators
 		case TOK_PLUS: return "PLUS";
 		case TOK_PLUSEQ: return "PLUSEQ";
 		case TOK_PLUSPLUS: return "PLUSPLUS";
@@ -100,7 +101,6 @@ static const char *token_name(Token_Type t) {
 		case TOK_SLASHEQ: return "SLASHEQ";
 		case TOK_PERCENT: return "PERCENT";
 		case TOK_PERCENTEQ: return "PERCENTEQ";
-		case TOK_EQ: return "EQ";
 		case TOK_EQEQ: return "EQEQ";
 		case TOK_BANG: return "BANG";
 		case TOK_BANGEQ: return "BANGEQ";
@@ -113,8 +113,12 @@ static const char *token_name(Token_Type t) {
 		case TOK_POW: return "POWER";
 		case TOK_POWQ: return "POWEREQ";
 		
-		// structural
 		case TOK_EOF: return "EOF";
-		default: return "ERR";
+		case TOK_ERR: return "ERR";
+		default: {
+			log("unknown token #%d", t);
+			return "UNKNOWN";
+		}
 	}
 }
+
