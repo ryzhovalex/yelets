@@ -27,7 +27,7 @@ convert_activity = fn(activity) {
 
 main = fn() {
     connection = sqlite.connect(configuration.url)
-    user = connection.fetch_first("SELECT * FROM users WHERE name = 'alex'")
+    user = connection.fetch_first("SELECT * FROM users WHERE name = 'alexer'")
 
     if user.age >= 18 {
         // formatting works like in Python

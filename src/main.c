@@ -1,10 +1,21 @@
+#define ARENA_IMPLEMENTATION
 #include <stdio.h>
 #include <stdlib.h>
 #include "base.h"
-#include "arena.h"
 #include "token.h"
+#include "arena.h"
+#include "ast.h"
 
-static char *read_file(const char *path, usize *out_len) {
+typedef struct {
+	const char *src;
+	const char *cur;
+	const char *end;
+	i32        line;
+} Lexer;
+static Lexer lexer;
+static Token cur;
+
+char *read_file(const char *path, usize *out_len) {
 	FILE *f = fopen(path, "rb");
 	if (!f) {
 		return nil;
@@ -41,136 +52,179 @@ static char *read_file(const char *path, usize *out_len) {
 	return buf;
 }
 
-typedef struct {
-	const char *src;
-	const char *cur;
-	const char *end;
-	i32        line;
-} Lex;
-
-static char advance(Lex *lex) {
-	char c = *lex->cur++;
-	if (c == '\n') lex->line++;
+char lexer_advance() {
+	char c = *lexer.cur++;
+	if (c == '\n') lexer.line++;
 	return c;
 }
 
-static Tok make_tok(Lex *lex, Tok_Type t, const char *start) {
-	return (Tok){
-		t, start, (usize)(lex->cur - start), lex->line
+Token make_token(Token_Type t, const char *start) {
+	return (Token){
+		t, start, (usize)(lexer.cur - start), lexer.line
 	};
 }
 
-static Tok lex_next(Lex *lex) {
-	while (lex->cur < lex->end && (*lex->cur == ' ' || *lex->cur == '\n')) {
-		advance(lex);
+Token lexer_next() {
+	while (lexer.cur < lexer.end && (*lexer.cur == ' ' || *lexer.cur == '\n')) {
+		lexer_advance();
 	}	
 
-	if (lex->cur >= lex->end) {
-		return (Tok){ TOK_EOF, lex->cur, 0, lex->line };
+	if (lexer.cur >= lexer.end) {
+		return (Token){ TOK_EOF, lexer.cur, 0, lexer.line };
 	}
 
-	const char *start = lex->cur;
-	char c = advance(lex);
+	const char *start = lexer.cur;
+	char c = lexer_advance();
 
 	if (c >= '0' && c <= '9') {
 		while (
-			lex->cur < lex->end && ((*lex->cur >= '0' && *lex->cur <= '9') || *lex->cur == '.')
+			lexer.cur < lexer.end && ((*lexer.cur >= '0' && *lexer.cur <= '9') || *lexer.cur == '.')
 		) {
-			advance(lex);
+			lexer_advance();
 		}
-		return make_tok(lex, TOK_NUM, start);
+		return make_token(TOK_NUM, start);
 	}
 	
 	if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_') {
 		while (
-			lex->cur < lex->end 
+			lexer.cur < lexer.end 
 			&& (
-				(*lex->cur >= 'a' && lex->cur <= 'z') 
-				|| (*lex->cur >= 'A' && *lex->cur <= 'Z')
-				|| (*lex->cur >= '0' && *lex->cur <= '9')
-				|| (*lex->cur == '_')
+				   (lexer.cur >= 'a' && lexer.cur <= 'z') 
+				|| (lexer.cur >= 'A' && lexer.cur <= 'Z')
+				|| (lexer.cur >= '0' && lexer.cur <= '9')
+				|| (lexer.cur == '_')
 			)
 		) {
-			advance(lex);	
+			lexer_advance();	
 		}
-		return make_tok(lex, TOK_ID, start);
+		return make_token(TOK_ID, start);
 	}
 	
 	switch (c) {
-		case '+': return make_tok(lex, TOK_PLUS, start);
-		case '-': return make_tok(lex, TOK_MINUS, start);
-		case '*': return make_tok(lex, TOK_STAR, start);
-		case '/': return make_tok(lex, TOK_SLASH, start);
-		case '(': return make_tok(lex, TOK_LPAR, start);
-		case ')': return make_tok(lex, TOK_RPAR, start);
-		case '=': return make_tok(lex, TOK_EQ, start);
-		case '^': return make_tok(lex, TOK_POW, start);
-		case '@': return make_tok(lex, TOK_DOG, start);
-		case ';': return make_tok(lex, TOK_SEMI, start);
+		case '+': return make_token(TOK_PLUS, start);
+		case '-': return make_token(TOK_MINUS, start);
+		case '*': return make_token(TOK_STAR, start);
+		case '/': return make_token(TOK_SLASH, start);
+		case '(': return make_token(TOK_LPAR, start);
+		case ')': return make_token(TOK_RPAR, start);
+		case '=': return make_token(TOK_EQ, start);
+		case '^': return make_token(TOK_POW, start);
+		case '@': return make_token(TOK_DOG, start);
+		case ';': return make_token(TOK_SEMI, start);
 	}
 	
-	return make_tok(lex, TOK_ERR, start);
+	return make_token(TOK_ERR, start);
 }
 
-static const char *tok_name(Tok_Type t) {
-	switch (t) {
-		
-		case TOK_NUM: return "NUM";
-		case TOK_ID: return "ID";
-		case TOK_LBRACKET: return "LBRACKET";
-		case TOK_RBRACKET: return "RBRACKET";
-		case TOK_LPAR: return "LPAR";
-		case TOK_RPAR: return "RPAR";
-		case TOK_QUOTE: return "QUOTE";
-		case TOK_DQUOTE: return "DQUOTE";
-		case TOK_SEMI: return "SEMI";
-		case TOK_REF: return "REF";
-		case TOK_TRUE: return "TRUE";
-		case TOK_FALSE: return "FALSE";
-		case TOK_NIL: return "NIL";
-		
-		// keywords
-		case TOK_DOG: return "DOG";
-		case TOK_FN: return "FN";
-		case TOK_IF: return "IF";
-		case TOK_ELSE: return "ELSE";
-		case TOK_WHILE: return "WHILE";
-		case TOK_FOR: return "FOR";
+void parser_advance() {
+	cur = lexer_next();
+}
+
+void token_print(const Token *t) {
+	log("%4d %-7s '%.*s'", t->line, token_name(t->type), (int)t->len, t->start);
+}
 	
-		// operators
-		case TOK_PLUS: return "PLUS";
-		case TOK_PLUSEQ: return "PLUSEQ";
-		case TOK_PLUSPLUS: return "PLUSPLUS";
-		case TOK_MINUS: return "MINUS";
-		case TOK_MINUSEQ: return "MINUSEQ";
-		case TOK_MINUSMINUS: return "MINUSMINUS";
-		case TOK_STAR: return "STAR";
-		case TOK_STAREQ: return "STAREQ";
-		case TOK_SLASH: return "SLASH";
-		case TOK_SLASHEQ: return "SLASHEQ";
-		case TOK_PERCENT: return "PERCENT";
-		case TOK_PERCENTEQ: return "PERCENTEQ";
-		case TOK_EQ: return "EQ";
-		case TOK_EQEQ: return "EQEQ";
-		case TOK_BANG: return "BANG";
-		case TOK_BANGEQ: return "BANGEQ";
-		case TOK_LT: return "LT";
-		case TOK_LE: return "LE";
-		case TOK_GT: return "GT";
-		case TOK_GE: return "GE";
-		case TOK_AND: return "AND";
-		case TOK_OR: return "OR";
-		case TOK_POW: return "POWER";
-		case TOK_POWQ: return "POWEREQ";
-		
-		// structural
-		case TOK_EOF: return "EOF";
-		default: return "ERR";
+static Arena arena = {0};
+static Arena *arena_ptr = &arena;
+
+void *alloc(usize size) {
+	assert(arena_ptr);
+	return arena_alloc(arena_ptr, size);
+}
+
+Ast *parse_primary() {
+	if (cur.type == TOK_NUM) {
+		Ast *n = alloc(sizeof(Ast));
+		n->kind = AST_NUM;
+		n->as.num.value = strtod(cur.start, nil);
+		parser_advance();
+		return n;
+	}
+	log("parse_primary expects num");
+	return nil;
+}
+
+Ast *parse_mul() {
+	Ast *left = parse_primary();	
+	if (!left) return nil;
+	while (cur.type == TOK_STAR || cur.type == TOK_SLASH) {
+		Token_Type op = cur.type;
+		parser_advance();
+		Ast *right = parse_primary();
+		if (!right) return nil;
+		Ast *n = alloc(sizeof(Ast));
+		n->kind = AST_BINOP;
+		n->as.binop.lhs = left;
+		n->as.binop.rhs = right;
+		n->as.binop.op  = op;
+		left = n;
+	}
+	return left;
+}
+
+Ast *parse_add() {
+	Ast *left = parse_mul();
+	if (!left) return nil;
+	while (cur.type == TOK_PLUS || cur.type == TOK_MINUS) {
+		Token_Type op = cur.type;
+		parser_advance();
+		Ast *right = parse_mul();
+		if (!right) return nil;
+		Ast *n = alloc(sizeof(Ast));
+		n->kind = AST_BINOP;
+		n->as.binop.lhs = left;
+		n->as.binop.rhs = right;
+		n->as.binop.op  = op;
+		left = n;
+	}
+	return left;
+}
+
+void print_ast(const Ast* n, int d) {
+	for (int i = 0; i < d; i++) {
+		fputs(" ", stderr);
+	}
+	if (n->kind == AST_NUM) log("NUM %f", n->as.num.value);
+	else {
+		log("BINOP %s", token_name(n->as.binop.op));
+		print_ast(n->as.binop.lhs, d + 1);
+		print_ast(n->as.binop.rhs, d + 1);
 	}
 }
 
-static void tok_print(const Tok *t) {
-	log("%4d %-7s '%.*s'", t->line, tok_name(t->type), (int)t->len, t->start);
+typedef enum { VAL_NUM } Value_Type;
+typedef struct {
+	Value_Type type;
+	union { f64 num; } as;
+} Value;
+
+bool eval(const Ast *n, Value *out) {
+	switch (n->kind) {
+		case AST_NUM:
+			out->type = VAL_NUM;
+			out->as.num = n->as.num.value;
+			return true;
+
+		case AST_BINOP: {
+			Value l, r;
+			if (!eval(n->as.binop.lhs, &l)) return false;
+			if (!eval(n->as.binop.rhs, &r)) return false;
+
+			out->type = VAL_NUM;
+			switch (n->as.binop.op) {
+				case TOK_PLUS:  out->as.num = l.as.num + r.as.num; return true;	
+				case TOK_MINUS: out->as.num = l.as.num - r.as.num; return true;	
+				case TOK_STAR:  out->as.num = l.as.num * r.as.num; return true;	
+				case TOK_SLASH: {
+					if (r.as.num == 0) log("division by zero"); return false;
+					out->as.num = l.as.num / r.as.num;
+					return true;
+				} 
+				default: return false;
+			}
+		}
+	}	
+	return false;
 }
 
 int main(int argc, char **argv) {
@@ -182,25 +236,27 @@ int main(int argc, char **argv) {
 	char *src = read_file(argv[1], &len);
 	if (!src) return 1;
 
-
-
-
-	// lexer init
-	Lex lex;
-	lex.src = src;
-	lex.cur = src;
-	lex.end = src + len;
-	lex.line = 1;
-	for (;;) {
-		Tok t = lex_next(&lex);
-		tok_print(&t);
-		if (t.type == TOK_EOF || t.type == TOK_ERR) break;
+	lexer.src = src;
+	lexer.cur = src;
+	lexer.end = src + len;
+	lexer.line = 1;
+	parser_advance();
+	Ast* a = parse_add();
+	print_ast(a, 0);
+	Value v;
+	bool ok = eval(a, &v);
+	if (!ok) {
+		return 1;
 	}
+	log("%f", v.as.num); 
 
 
 
 
 	
+	arena_free(&arena);
 	free(src);
 	return 0;
 }
+
+

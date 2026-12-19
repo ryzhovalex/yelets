@@ -24,7 +24,7 @@ convert_activity = fn(activity) {
 
 main = fn() {
     connection = sqlite.connect(configuration.url)
-    user = connection.fetch_first("SELECT * FROM users WHERE name = 'alex'")
+    user = connection.fetch_first("SELECT * FROM users WHERE name = 'alexer'")
 
     if user.age >= 18 {
         // formatting works like in Python
@@ -78,5 +78,6 @@ Yelets works around blocks. Every variable is a key in the global or local's sco
 Built-in functions always start with a `@`:
 - `@print(*message, sep, end)` - allows to print a message, joining given parts
 - `@import(path)` - executes a Yelets file from given path, and returns it's members in a map
+
 
 

@@ -53,11 +53,68 @@ typedef enum {
 	// structural
 	TOK_EOF,
 	TOK_ERR,
-} Tok_Type;
+} Token_Type;
 
 typedef struct {
-	Tok_Type type;
+	Token_Type type;
 	const char *start;
 	usize len;
 	i32 line;	
-} Tok;
+} Token;
+
+static const char *token_name(Token_Type t) {
+	switch (t) {
+		
+		case TOK_NUM: return "NUM";
+		case TOK_ID: return "ID";
+		case TOK_LBRACKET: return "LBRACKET";
+		case TOK_RBRACKET: return "RBRACKET";
+		case TOK_LPAR: return "LPAR";
+		case TOK_RPAR: return "RPAR";
+		case TOK_QUOTE: return "QUOTE";
+		case TOK_DQUOTE: return "DQUOTE";
+		case TOK_SEMI: return "SEMI";
+		case TOK_REF: return "REF";
+		case TOK_TRUE: return "TRUE";
+		case TOK_FALSE: return "FALSE";
+		case TOK_NIL: return "NIL";
+		
+		// keywords
+		case TOK_DOG: return "DOG";
+		case TOK_FN: return "FN";
+		case TOK_IF: return "IF";
+		case TOK_ELSE: return "ELSE";
+		case TOK_WHILE: return "WHILE";
+		case TOK_FOR: return "FOR";
+	
+		// operators
+		case TOK_PLUS: return "PLUS";
+		case TOK_PLUSEQ: return "PLUSEQ";
+		case TOK_PLUSPLUS: return "PLUSPLUS";
+		case TOK_MINUS: return "MINUS";
+		case TOK_MINUSEQ: return "MINUSEQ";
+		case TOK_MINUSMINUS: return "MINUSMINUS";
+		case TOK_STAR: return "STAR";
+		case TOK_STAREQ: return "STAREQ";
+		case TOK_SLASH: return "SLASH";
+		case TOK_SLASHEQ: return "SLASHEQ";
+		case TOK_PERCENT: return "PERCENT";
+		case TOK_PERCENTEQ: return "PERCENTEQ";
+		case TOK_EQ: return "EQ";
+		case TOK_EQEQ: return "EQEQ";
+		case TOK_BANG: return "BANG";
+		case TOK_BANGEQ: return "BANGEQ";
+		case TOK_LT: return "LT";
+		case TOK_LE: return "LE";
+		case TOK_GT: return "GT";
+		case TOK_GE: return "GE";
+		case TOK_AND: return "AND";
+		case TOK_OR: return "OR";
+		case TOK_POW: return "POWER";
+		case TOK_POWQ: return "POWEREQ";
+		
+		// structural
+		case TOK_EOF: return "EOF";
+		default: return "ERR";
+	}
+}

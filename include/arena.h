@@ -1,4 +1,4 @@
-// Copyright 2022 Alexey Kutepov <reximkut@gmail.com>
+// Copyright 2022 Alexerey Kutepov <reximkut@gmail.com>
 
 // Permission is hereby granted, free of charge, to any person obtaining
 // a copy of this software and associated documentation files (the
@@ -449,3 +449,4 @@ void arena_trim(Arena *a){
 }
 
 #endif // ARENA_IMPLEMENTATION
+
