@@ -30,7 +30,7 @@ struct Ast {
 		struct { Ast *target, *value; } assign;		
 		struct { Ast_List params; Ast *body; } fn;
 		struct { Ast_List stmts; } block;
-		struct { Ast *value; } ret;  // use nil for bare return
+		struct { Ast *value; } ret;  // use null for bare return
 	} as;
 };
 

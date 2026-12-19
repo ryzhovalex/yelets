@@ -3,7 +3,10 @@ Programming language for vibe scripting.
 
 While Python is great, Yelets aim is to shrink all redundancy in order to reach for cleaner scripting experience, introducing syntax taking applicable ideas from Jai, Odin, Zig, Golang.
 
+But what i'm talking about... i'm just experimenting and researching.
+
 ## Syntax
+This is just a concept without proof... yet:
 ```yelets
 // relative import
 sqlite = @import("sqlite/db")  // imports `./sqlite/db.y`
@@ -67,17 +70,18 @@ Primitive types:
 
 Composite types:
 - list
-- block
+- map
 
-The types are not specified anywhere in the program — since program structure revelated around blocks (as you would see later), every block value can be any type at any time.
+The types are not specified anywhere in the program — since program structure revelated around maps (as you would see later), every value in the map can be any type.
 
-## Power of Blocks
-Yelets works around blocks. Every variable is a key in the global or local's scope block.
+## Power of Maps
+Yelets works around maps. Every variable is a key in the global or local's scope map.
 
 ## Built-in functions
 Built-in functions always start with a `@`:
 - `@print(*message, sep, end)` - allows to print a message, joining given parts
 - `@import(path)` - executes a Yelets file from given path, and returns it's members in a map
+
 
 
 

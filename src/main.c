@@ -61,7 +61,7 @@ static void al_push(Ast_List_Builder *b, Ast *a) {
 }
 
 static Ast_List al_finish(Ast_List_Builder *b) {
-	Ast_List out = { nil, 0 };	
+	Ast_List out = { null, 0 };	
 	if (b->count == 0) {
 		free(b->items);
 		return out;
@@ -76,32 +76,32 @@ static Ast_List al_finish(Ast_List_Builder *b) {
 char *read_file(const char *path, usize *out_len) {
 	FILE *f = fopen(path, "rb");
 	if (!f) {
-		return nil;
+		return null;
 	}
 
 	if (fseek(f, 0, SEEK_END) != 0) {
 		fclose(f);
-		return nil;
+		return null;
 	}
 
 	long n = ftell(f);
 	if (n < 0) {
 		fclose(f);
-		return nil;
+		return null;
 	}
 	rewind(f);
 
 	char *buf = malloc((usize)n + 1);
 	if (!buf) {
 		fclose(f);
-		return nil;
+		return null;
 	}
 
 	usize got = fread(buf, 1, (usize)n, f);
 	if (got != (usize)n) {
 		free(buf);
 		fclose(f);
-		return nil;
+		return null;
 	}
 
 	buf[n] = '\0';
@@ -185,7 +185,7 @@ void token_print(const Token *t) {
 Ast *parse_primary() {
 	if (cur.type == TOK_NUM) {
 		Ast *a = new_ast(AST_NUM);
-		a->as.num.value = strtod(cur.start, nil);
+		a->as.num.value = strtod(cur.start, null);
 		parser_advance();
 		return a;
 	}
@@ -203,12 +203,12 @@ Ast *parse_primary() {
 			if (cur.type != TOK_RPAR) {
 				for (;;) {
 					Ast *arg = parse_expr();
-					if (!arg) { free(args.items); return nil; }
+					if (!arg) { free(args.items); return null; }
 					al_push(&args, arg);
 					if (!token_match(TOK_COMMA)) break;
 				}
 			}
-			if (!token_expect(TOK_RPAR)) { free(args.items); return nil; }
+			if (!token_expect(TOK_RPAR)) { free(args.items); return null; }
 			Ast *call = new_ast(AST_CALL);
 			call->as.call.callee = a;
 			call->as.call.args = al_finish(&args);
@@ -220,13 +220,13 @@ Ast *parse_primary() {
 
 	if (token_match(TOK_LPAR)) {
 		Ast *e = parse_expr();
-		if (!e || !token_expect(TOK_RPAR)) return nil;
+		if (!e || !token_expect(TOK_RPAR)) return null;
 		return e;
 	}
 
 	if (token_match(TOK_FN)) {
-		if (!token_expect(TOK_LPAR)) return nil;
-		if (!token_expect(TOK_RPAR)) return nil;  // @todo params handling will be here
+		if (!token_expect(TOK_LPAR)) return null;
+		if (!token_expect(TOK_RPAR)) return null;  // @todo params handling will be here
 		Ast *body = parse_block();
 		Ast *fn = new_ast(AST_FN);
 		fn->as.fn.body = body;
@@ -234,17 +234,17 @@ Ast *parse_primary() {
 	}
 	
 	log("unexpected token %s", token_name(cur.type));
-	return nil;
+	return null;
 }
 
 Ast *parse_mul() {
 	Ast *left = parse_primary();	
-	if (!left) return nil;
+	if (!left) return null;
 	while (cur.type == TOK_STAR || cur.type == TOK_SLASH) {
 		Token_Type op = cur.type;
 		parser_advance();
 		Ast *right = parse_primary();
-		if (!right) return nil;
+		if (!right) return null;
 		Ast *n = ralloc(sizeof(Ast));
 		n->kind = AST_BINOP;
 		n->as.binop.lhs = left;
@@ -257,12 +257,12 @@ Ast *parse_mul() {
 
 Ast *parse_add() {
 	Ast *left = parse_mul();
-	if (!left) return nil;
+	if (!left) return null;
 	while (cur.type == TOK_PLUS || cur.type == TOK_MINUS) {
 		Token_Type op = cur.type;
 		parser_advance();
 		Ast *right = parse_mul();
-		if (!right) return nil;
+		if (!right) return null;
 		Ast *n = ralloc(sizeof(Ast));
 		n->kind = AST_BINOP;
 		n->as.binop.lhs = left;
@@ -299,11 +299,11 @@ static Ast *parse_stmt() {
 	if (cur.type == TOK_LBRACE) return parse_block();
 
 	Ast *e = parse_expr();
-	if (!e) return nil;
+	if (!e) return null;
 
 	if (token_match(TOK_ASSIGN)) {
 		Ast *v = parse_expr();
-		if (!v) return nil;
+		if (!v) return null;
 		token_match(TOK_SEMI);
 		return new_ast_assign(e, v);
 	}
@@ -312,19 +312,19 @@ static Ast *parse_stmt() {
 }
 
 static Ast *parse_block() {
-	if (!token_expect(TOK_LBRACE)) return nil;
+	if (!token_expect(TOK_LBRACE)) return null;
 	Ast_List_Builder b = {0};
 	while (cur.type != TOK_RBRACE && cur.type != TOK_EOF) {
 		Ast *s = parse_stmt();
 		if (!s) {
 			free(b.items);
-			return nil;
+			return null;
 		}
 		al_push(&b, s);
 	}
 	if (!token_expect(TOK_RBRACE)) {
 		free(b.items);
-		return nil;
+		return null;
 	}
 	Ast *a = new_ast(AST_BLOCK);
 	a->as.block.stmts = al_finish(&b);
@@ -465,7 +465,7 @@ static void execute() {
 	int i = 0;
 	for (;;) {
 		Ast* a = parse_stmt();
-		if (a == nil) break;
+		if (a == null) break;
 		
 		print_ast(a, 0);
 		Value v = eval(a);

@@ -47,4 +47,5 @@ static inline void log(const char *fmt, ...) {
 #define check(expr)  do { if (!(expr)) return false; } while (0)
 #define checkc(expr) do { if (!(expr)) return 1; } while (0)
 
-#define nil NULL
+#define null NULL
+
