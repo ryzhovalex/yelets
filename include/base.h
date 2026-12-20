@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdarg.h>
+#include <assert.h>
 
 // Signed integers
 typedef int8_t   i8;
@@ -48,4 +49,5 @@ static inline void log(const char *fmt, ...) {
 #define checkc(expr) do { if (!(expr)) return 1; } while (0)
 
 #define null NULL
+
 

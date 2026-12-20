@@ -8,28 +8,6 @@
 #include "ast.h"
 #include "ht.h"
 
-static Ast *parse_stmt();
-static Ast *parse_block();
-static Ast *parse_return();
-static Ast *parse_expr();
-static Ast *parse_primary();
-static Ast *new_ast();
-static Ast *new_ast_assign(Ast *target, Ast *value);
-static bool token_match(Token_Type t);
-static bool token_expect(Token_Type t);
-
-static Arena arena = {0};
-static Arena *arena_ptr = &arena;
-
-void *ralloc(usize size) {
-	assert(arena_ptr);
-	return arena_alloc(arena_ptr, size);
-}
-
-static Ht(const char *, void *) ht = {
-	.hasheq = ht_cstr_hasheq,
-};
-
 typedef struct {
 	const char *src;
 	const char *cur;
@@ -45,12 +23,35 @@ typedef struct {
 	usize cap;
 } Ast_List_Builder;
 
-typedef enum { VAL_ERR, VAL_NIL, VAL_NUM } Value_Type;
+typedef enum { VAL_ERR, VAL_NONE, VAL_NUM } Value_Type;
 typedef struct {
 	Value_Type type;
 	union { f64 num; } as;
 } Value;
 #define val_err (Value){ .type = VAL_ERR };
+
+static Ast *parse_stmt();
+static Ast *parse_block();
+static Ast *parse_return();
+static Ast *parse_expr();
+static Ast *parse_primary();
+static Ast *new_ast();
+static Ast *new_ast_assign(Ast *target, Ast *value);
+static bool token_match(Token_Type t);
+static bool token_expect(Token_Type t);
+static Value eval(const Ast *a);
+
+static Arena arena = {0};
+static Arena *arena_ptr = &arena;
+
+void *ralloc(usize size) {
+	assert(arena_ptr);
+	return arena_alloc(arena_ptr, size);
+}
+
+static Ht(const char *, void *) ht = {
+	.hasheq = ht_cstr_hasheq,
+};
 
 static void al_push(Ast_List_Builder *b, Ast *a) {
 	if (b->count == b->cap) {
@@ -147,10 +148,10 @@ Token lexer_next() {
 		while (
 			lexer.cur < lexer.end 
 			&& (
-				   (lexer.cur >= 'a' && lexer.cur <= 'z') 
-				|| (lexer.cur >= 'A' && lexer.cur <= 'Z')
-				|| (lexer.cur >= '0' && lexer.cur <= '9')
-				|| (lexer.cur == '_')
+				   (*lexer.cur >= 'a' && *lexer.cur <= 'z') 
+				|| (*lexer.cur >= 'A' && *lexer.cur <= 'Z')
+				|| (*lexer.cur >= '0' && *lexer.cur <= '9')
+				|| (*lexer.cur == '_')
 			)
 		) {
 			lexer_advance();	
@@ -232,6 +233,40 @@ Ast *parse_primary() {
 		fn->as.fn.body = body;
 		return fn;
 	}
+
+	if (token_match(TOK_DOG)) {
+		if (cur.type == TOK_ID) {
+			Ast *a = new_ast(AST_ID);
+			a->as.id.name = cur.start;
+			a->as.id.len  = cur.len;
+			parser_advance();
+	
+			// embedded function call
+			if (cur.type == TOK_LPAR) {
+				parser_advance();
+				Ast_List_Builder args = {0};
+				if (cur.type != TOK_RPAR) {
+					for (;;) {
+						Ast *arg = parse_expr();
+						if (!arg) { free(args.items); return null; }
+						al_push(&args, arg);
+						if (!token_match(TOK_COMMA)) break;
+					}
+				}
+				if (!token_expect(TOK_RPAR)) { free(args.items); return null; }
+				Ast *call = new_ast(AST_ECALL);
+				call->as.call.callee = a;
+				call->as.call.args = al_finish(&args);
+				return call;
+			} else {
+				return null;
+			}
+		} else {
+			return null;
+		}
+	}
+
+	if (token_match(TOK_EOF)) return null;
 	
 	log("unexpected token %s", token_name(cur.type));
 	return null;
@@ -409,8 +444,72 @@ void print_ast(const Ast* a, int d) {
 				print_ast(a->as.call.args.items[i], d);
 			}
 			break;
+		case AST_ECALL:
+			log("ECALL args=%zu", a->as.call.args.count);
+			print_ast(a->as.call.callee, d + 1);
+			for (usize i = 0; i < a->as.call.args.count; i++) {
+				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);
+				fputs("ARG ", stderr);
+				print_ast(a->as.call.args.items[i], d);
+			}
+			break;
 	}
 	
+}
+
+// Allocate a nul-terminated string out of non-nul-terminated.
+static char *allocs(const char *s, usize len) {
+	char *s2 = malloc(len + 1);
+	memcpy(s2, s, len);
+	s2[len] = '\0';
+	return s2;
+}
+
+static Value resolve_id(const char *name) {
+	f64 **x = ht_find(&ht, name);
+	return (Value){ .type = VAL_NUM, .as.num = **x };
+}
+
+static Value resolve_id_from_ast(Ast *a) {
+	assert(a->kind == AST_ID);
+	// @perf bad that we have to call allocs to prepare a string for resolve_id
+	const char *name = allocs(a->as.id.name, a->as.id.len);
+	Value v = resolve_id(name);
+	free(name);
+	return v;
+}
+
+static Value y_call(Ast *a) {
+	assert(a->kind == AST_CALL || a->kind == AST_ECALL);
+	Ast_List args = a->as.call.args;
+	f64 *resolved_args = malloc(args.count);
+	
+	const char *name = a->as.call.callee->as.id.name;
+	usize len = a->as.call.callee->as.id.len;
+	log("execute ecall '%.*s' with args:", len, name);	
+	
+	for (int i = 0; i < args.count; i++) {
+		Ast *a = args.items[i];	
+		assert(a->kind == AST_ID || a->kind == AST_NUM);
+		Value v = eval(a);
+		assert(v.type == VAL_NUM);
+		resolved_args[i] = v.as.num;
+		
+		fputs("\t", stderr);
+		log("arg %g", resolved_args[i]);
+	}
+
+	if (len == sizeof("print") - 1 && memcmp(name, "print", len) == 0) {
+		for (int i = 0; i < args.count; i++) {
+			printf("%g", resolved_args[i]);
+			if (i < args.count-1) {
+				printf(", ");	
+			}
+		}
+		printf("\n");
+	}
+	
+	return (Value) { .type = VAL_NONE };
 }
 
 static Value eval(const Ast *a) {
@@ -439,23 +538,21 @@ static Value eval(const Ast *a) {
 				return v;
 			}
 			usize len = a->as.assign.target->as.id.len;
-			char* name = ralloc(len + 1);
+			char *name = ralloc(len + 1);
 			memcpy(name, a->as.assign.target->as.id.name, len);
 			name[len] = '\0';
 			f64 *x = ralloc(sizeof(f64));
 			*x = v.as.num;  
 			*ht_put(&ht, name) = x;
-			return (Value){ .type = VAL_NIL };
+			return (Value){ .type = VAL_NONE };
 		}
 
 		case AST_ID: {
-			usize len = a->as.id.len;
-			char* name = malloc(len + 1);
-			memcpy(name, a->as.id.name, len);
-			name[len] = '\0';
-			f64 **x = ht_find(&ht, name);
-			free(name);
-			return (Value){ .type = VAL_NUM, .as.num = **x };
+			return resolve_id_from_ast(a);
+		}
+
+		case AST_ECALL: {
+			return y_call(a);
 		}
 	}	
 	return val_err;
@@ -513,5 +610,6 @@ int main(int argc, char **argv) {
 	free(src);
 	return 0;
 }
+
 
 

@@ -10,6 +10,7 @@ typedef enum {
 	AST_BLOCK,
 	AST_RETURN,
 	AST_CALL,
+	AST_ECALL,
 	AST_FN,
 } Ast_Kind;
 
@@ -33,6 +34,7 @@ struct Ast {
 		struct { Ast *value; } ret;  // use null for bare return
 	} as;
 };
+
 
 
 
