@@ -2,31 +2,33 @@
 
 #include "Token.h"
 
+extern Arena arena;
+
 class Parser {
 public:
 	Parser(char* src, usize len) : src(src), cur(src), end(src+len) {}
 
 	char Advance() {
-		char c = cur++;	
+		char c = *cur++;	
 		if (c == '\n') line++;
 		return c;
 	}
 
 	void NextToken() {
-		currentToken = lexer_next();
+		currentToken = Next();
 	}
 
 	Token MakeToken(TokenType t, const char* start) {
-		return Token{ t, start, (usize(cur - start), line };
+		return Token{ t, start, usize(cur - start), line };
 	}
 
 	Token Next() {
-		while (cur < end && (cur == ' ' || cur == '\n')) {
+		while (cur < end && (*cur == ' ' || *cur == '\n')) {
 			Advance();
 		}	
 	
 		if (cur >= end) {
-			return (Token){ TOK_EOF, cur, 0, line };
+			return Token{ TokenType::Eof, cur, 0, line };
 		}
 	
 		const char *start = cur;
@@ -34,26 +36,26 @@ public:
 	
 		if (c >= '0' && c <= '9') {
 			while (
-				cur < end && ((cur >= '0' && cur <= '9') || cur == '.')
+				cur < end && ((*cur >= '0' && *cur <= '9') || *cur == '.')
 			) {
 				Advance();
 			}
-			return MakeToken(TOK_NUM, start);
+			return MakeToken(TokenType::Num, start);
 		}
 		
 		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_') {
 			while (
 				cur < end 
 				&& (
-					   (cur >= 'a' && cur <= 'z') 
-					|| (cur >= 'A' && cur <= 'Z')
-					|| (cur >= '0' && cur <= '9')
-					|| (cur == '_')
+					   (*cur >= 'a' && *cur <= 'z') 
+					|| (*cur >= 'A' && *cur <= 'Z')
+					|| (*cur >= '0' && *cur <= '9')
+					|| (*cur == '_')
 				)
 			) {
 				Advance();	
 			}
-			return MakeToken(TOK_ID, start);
+			return MakeToken(TokenType::Id, start);
 		}
 		
 		switch (c) {
@@ -96,13 +98,13 @@ public:
 	Ast* ParseBlock() {
 		if (!TokenExpect(TokenType::LBrace)) return nullptr;
 		AstListBuilder b{};
-		while (currentToken.type != TokenType::RBrace && currentToken.type != TokenType::EOF) {
+		while (currentToken.type != TokenType::RBrace && currentToken.type != TokenType::Eof) {
 			Ast *s = ParseStatement();
 			if (!s) {
 				free(b.items);
 				return nullptr;
 			}
-			al_push(&b, s);
+			AstListPush(&b, s);
 		}
 		if (!TokenExpect(TokenType::RBrace)) {
 			free(b.items);
@@ -121,8 +123,8 @@ public:
 			NextToken();
 			Ast *right = ParsePrimary();
 			if (!right) return nullptr;
-			Ast *n = arena.Alloc(sizeof(Ast));
-			n->kind = AstType::BINOP;
+			Ast *n = arena.Alloc<Ast>();
+			n->kind = AstType::Binop;
 			n->as.binop.lhs = left;
 			n->as.binop.rhs = right;
 			n->as.binop.op  = op;
@@ -139,7 +141,7 @@ public:
 			NextToken();
 			Ast *right = ParseMult();
 			if (!right) return nullptr;
-			Ast *n = arena.Alloc(sizeof(Ast));
+			Ast *n = arena.Alloc<Ast>();
 			n->kind = AstType::Binop;
 			n->as.binop.lhs = left;
 			n->as.binop.rhs = right;

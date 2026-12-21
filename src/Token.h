@@ -59,7 +59,7 @@ struct Token {
 	TokenType type;
 	const char *start;
 	usize len;
-	i32 line;	
+	u32 line;	
 };
 
 inline str TokenName(TokenType t) {
@@ -120,5 +120,5 @@ inline str TokenName(TokenType t) {
 }
 
 inline void TokenPrint(const Token *t) {
-	Log("%4d %-7s '%.*s'", t->line, token_name(t->type), (int)t->len, t->start);
+	Log("%4d %-7s '%.*s'", t->line, TokenName(t->type), (int)t->len, t->start);
 }

@@ -16,17 +16,17 @@ public:
 		int i = 0;
 		for (;;) {
 			Ast* a = parse_stmt();
-			if (a == null) break;
+			if (a == nullptr) break;
 			
 			print_ast(a, 0);
 			Value v = ExecuteAst(a);
 			if (v.type == VAL_ERR) return 1;
 			
 			if (i == 0) {
-				Value v = env.Get("a");
+				v = env.Get("a");
 				Log("%g", v.as.num); 
 			} else {
-				Value v = env.Get("b");
+				v = env.Get("b");
 				Log("%g", v.as.num); 
 			}
 	
@@ -98,7 +98,7 @@ private:
 					return v;
 				}
 				usize len = a->as.assign.target->as.id.len;
-				char *name = arena.Alloc(len + 1);
+				char* name = (char*)arena.Alloc(len + 1);
 				memcpy(name, a->as.assign.target->as.id.name, len);
 				name[len] = '\0';
 				env.Set(name, v);

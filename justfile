@@ -8,5 +8,5 @@ build:
 	scons mode=raw
 
 run: build
-	./bin/{{target_name}}
+	./bin/{{target_name}} examples/start.y
 
