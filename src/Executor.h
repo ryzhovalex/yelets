@@ -25,10 +25,10 @@ public:
 			
 			if (i == 0) {
 				v = env.Get("a");
-				Log("%g", v.as.num); 
+				Log("{}", v.as.num); 
 			} else {
 				v = env.Get("b");
-				Log("%g", v.as.num); 
+				Log("{}", v.as.num); 
 			}
 	
 			i++;
@@ -49,7 +49,8 @@ private:
 		
 		const char *name = a->as.call.callee->as.id.name;
 		usize len = a->as.call.callee->as.id.len;
-		Log("execute ecall '%.*s' with args:", len, name);	
+		str s(name, len);
+		Log("execute ecall '{}' with args:", s);	
 		
 		for (int i = 0; i < args.count; i++) {
 			Ast *a = args.items[i];	
@@ -59,7 +60,7 @@ private:
 			resolved_args[i] = v.as.num;
 			
 			fputs("\t", stderr);
-			Log("arg %g", resolved_args[i]);
+			Log("arg {}", resolved_args[i]);
 		}
 	
 		if (len == sizeof("print") - 1 && memcmp(name, "print", len) == 0) {

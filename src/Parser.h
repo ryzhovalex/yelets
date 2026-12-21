@@ -243,7 +243,7 @@ public:
 	
 		if (TokenMatch(TokenType::Eof)) return nullptr;
 		
-		Log("unexpected token %s", TokenName(currentToken.type));
+		Log("unexpected token {}", TokenName(currentToken.type));
 		return nullptr;
 	}
 	
@@ -257,7 +257,7 @@ public:
 	// is current token is t, consume and return true, otherwise error and return false 
 	bool TokenExpect(TokenType t) {
 		if (currentToken.type != t) {
-			Log("expected token %s, got %s", TokenName(t), TokenName(currentToken.type));
+			Log("expected token {}, got {}", TokenName(t), TokenName(currentToken.type));
 			return false;
 		}	
 		NextToken();

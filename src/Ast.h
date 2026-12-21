@@ -54,23 +54,25 @@ inline void PrintAst(const Ast* a, int d) {
 
 	switch (a->kind) {
 		case AstType::Num:
-			Log("NUM %g", a->as.num.value);
+			Log("NUM {}", a->as.num.value);
 			break;
 		case AstType::Binop:
-			Log("BINOP %s", TokenName(a->as.binop.op));
+			Log("BINOP {}", TokenName(a->as.binop.op));
 			PrintAst(a->as.binop.lhs, d + 1);
 			PrintAst(a->as.binop.rhs, d + 1);
 			break;
-		case AstType::Id:
-			Log("ID %.*s", a->as.id.len, a->as.id.name);
+		case AstType::Id: {
+			str s(a->as.id.name, a->as.id.len);
+			Log("ID {}", s);
 			break;
+		}
 		case AstType::Assign:
 			Log("ASSIGN");
 			PrintAst(a->as.assign.target, d + 1);
 			PrintAst(a->as.assign.value, d + 1);
 			break;
 		case AstType::Fn:
-			Log("FUNCTION params=%zu", a->as.fn.params.count);
+			Log("FUNCTION params={}", a->as.fn.params.count);
 			for (usize i = 0; i < a->as.fn.params.count; i++) {
 				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);
 				fputs("PARAM ", stderr);
@@ -89,7 +91,7 @@ inline void PrintAst(const Ast* a, int d) {
 			PrintAst(a->as.ret.value, d + 1);
 			break;
 		case AstType::Call:
-			Log("CALL args=%zu", a->as.call.args.count);
+			Log("CALL args={}", a->as.call.args.count);
 			PrintAst(a->as.call.callee, d + 1);
 			for (usize i = 0; i < a->as.call.args.count; i++) {
 				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);
@@ -98,7 +100,7 @@ inline void PrintAst(const Ast* a, int d) {
 			}
 			break;
 		case AstType::EmbeddedCall:
-			Log("ECALL args=%zu", a->as.call.args.count);
+			Log("ECALL args={}", a->as.call.args.count);
 			PrintAst(a->as.call.callee, d + 1);
 			for (usize i = 0; i < a->as.call.args.count; i++) {
 				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);
