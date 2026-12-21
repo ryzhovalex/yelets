@@ -1,15 +1,18 @@
 #pragma once
 
 #include "Parser.h"
+#include "Environment.h"
 
 class Executor {
 public:
 	Parser parser;
-	static Value Evaluate(const Ast* a); 
+	Environment env{};
 	
 	Executor(Parser parser) : parser(parser) {}
 	
 	void Execute() {	
+		parser.Advance();
+		
 		int i = 0;
 		for (;;) {
 			Ast* a = parse_stmt();
@@ -20,11 +23,11 @@ public:
 			if (v.type == VAL_ERR) return 1;
 			
 			if (i == 0) {
-				f64 **x = ht_find(&ht, "a");
-				Log("%g", **x); 
+				Value v = env.Get("a");
+				Log("%g", v.as.num); 
 			} else {
-				f64 **x = ht_find(&ht, "b");
-				Log("%g", **x); 
+				Value v = env.Get("b");
+				Log("%g", v.as.num); 
 			}
 	
 			i++;
@@ -98,9 +101,7 @@ private:
 				char *name = arena.Alloc(len + 1);
 				memcpy(name, a->as.assign.target->as.id.name, len);
 				name[len] = '\0';
-				f64 *x = arena.Alloc(sizeof(f64));
-				*x = v.as.num;  
-				*ht_put(&ht, name) = x;
+				env.Set(name, v);
 				return (Value){ .type = ValueType::Nil };
 			}
 	
@@ -116,7 +117,7 @@ private:
 	}
 
 	// Allocate a nul-terminated string out of non-nul-terminated.
-	char* Allocs(const char *s, usize len) {
+	char* Mallocs(const char *s, usize len) {
 		char *s2 = malloc(len + 1);
 		memcpy(s2, s, len);
 		s2[len] = '\0';
@@ -124,14 +125,13 @@ private:
 	}
 
 	Value ResolveId(const char* name) {
-		f64 **x = ht_find(&ht, name);
-		return (Value){ .type = ValueType::Num, .as.num = **x };
+		return env.Get(name);
 	}
 
 	Value ResolveIdFromAst(Ast *a) {
 		assert(a->kind == AstType::Id);
 		// @perf bad that we have to call allocs to prepare a string for resolve_id
-		const char *name = Allocs(a->as.id.name, a->as.id.len);
+		const char *name = Mallocs(a->as.id.name, a->as.id.len);
 		Value v = ResolveId(name);
 		free(name);
 		return v;

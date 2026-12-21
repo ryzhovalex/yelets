@@ -3,11 +3,8 @@
 #include "Token.h"
 
 class Parser {
-	const char* src;
-	const char* cur;
-	const char* end;
-	i32 line;
-	Token currentToken;
+public:
+	Parser(char* src, usize len) : src(src), cur(src), end(src+len) {}
 
 	char Advance() {
 		char c = cur++;	
@@ -264,5 +261,12 @@ class Parser {
 		NextToken();
 		return true;
 	}
+
+private:
+	const char* src;
+	const char* cur;
+	const char* end;
+	u32 line = 1;
+	Token currentToken;
 };
 

@@ -21,7 +21,7 @@ struct Arena {
 	Arena() = default;
 	Arena(const Arena&) = delete;
 	Arena& operator=(const Arena&) = delete;
-	~Arena() { FreeAll(); }
+	~Arena() { Free(); }
 
 	void* Alloc(usize size, usize align = alignof(std::max_align_t)) {
 		// round size up to alignment, keep chunk aligned too
@@ -59,7 +59,7 @@ struct Arena {
 		return static_cast<T*>(Alloc(sizeof(T), alignof(T)));
 	}
 
-	void FreeAll() {
+	void Free() {
 		Chunk* c = head;
 		while (c) {
 			Chunk* n = c->next;

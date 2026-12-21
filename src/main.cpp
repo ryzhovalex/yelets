@@ -45,9 +45,18 @@ char* ReadFile(const char* path, usize* out_len) {
 	return buf;
 }
 
-int main() {
+int main(int argc, char** argv) {
+	if (argc < 2) return 1;
+
+	usize len;
+	char* src = ReadFile(argv[1], &len);
+	if (!src) return 1;
+
 	Parser parser();
 	Executor executor(parser);
+	executor.Execute();	
 	
+	arena.Free();
+	free(src);
 	return 0;
 }
