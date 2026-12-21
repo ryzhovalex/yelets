@@ -8,7 +8,7 @@ if mode not in MODES:
     print("unsupported mode")
     Exit(1)
 
-cxx_flags = ["/std:c++20", "/W4", "/diagnostics:color", "/MD"]
+cxx_flags = ["/std:c++20", "/W4", "/diagnostics:color"]
 link_flags = []
 defines = ["WIN32", "_WINDOWS", "UNICODE", "_UNICODE"]
 
@@ -35,9 +35,9 @@ else:
 env = Environment(
 	CXXFLAGS=cxx_flags,
 	CPPDEFINES=defines,
-	CPPPATH=["include", "src", "vendor/raylib/include"],
-	LIBS=["raylib", "user32", "shell32", "opengl32", "gdi32", "winmm"],
-	LIBPATH=["vendor/raylib/lib"],
+	CPPPATH=["include", "src"],
+	LIBS=[],
+	LIBPATH=[],
     LINKFLAGS=link_flags,
 )
 VariantDir("int", "src", duplicate=0)

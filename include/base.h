@@ -54,7 +54,7 @@ using str = std::string;
 
 #define check(expr) do { if (!(expr)) return false; } while (0)
 // maybe, in future:
-// #define CHECK_LOG(expr) do { if (!(expr)) { log(#expr); return false; } } while (0)
+// #define CHECK_LOG(expr) do { if (!(expr)) { Log(#expr); return false; } } while (0)
 
 #define checkc(expr) do { if (!(expr)) return 1; } while (0)
 
@@ -69,16 +69,17 @@ inline str nice_u64(u64 n) {
 // Type-safe formatted logging to stderr (with automatic newline)
 // @todo: change it to faster and less overhead lib
 template <typename... Args>
-inline void log(std::format_string<Args...> fmt, Args&&... args) {
+inline void Log(std::format_string<Args...> fmt, Args&&... args) {
     str msg = std::format(fmt, std::forward<Args>(args)...);
     std::fprintf(stderr, "%s\n", msg.c_str());
 }
 
-inline std::string trim(const std::string& s) {
+inline std::string Trim(const std::string& s) {
     usize a = 0, b = s.size();
     // cast to unsigned char, isspace on negative char is UB
     while (a < b && std::isspace((unsigned char)s[a]))   ++a;
     while (b > a && std::isspace((unsigned char)s[b-1])) --b;
     return s.substr(a, b - a);
 }
+
 

@@ -115,9 +115,10 @@ inline str TokenName(TokenType t) {
 		case TokenType::Eof: return "EOF";
 		case TokenType::Err: return "ERR";
 	}
-	log("unknown token #%d", (int)t);
+	Log("unknown token #%d", (int)t);
 	return "UNKNOWN";
 }
 
-inline bool TokenMatch(TokenType t);
-inline bool TokenExpect(TokenType t);
+inline void TokenPrint(const Token *t) {
+	Log("%4d %-7s '%.*s'", t->line, token_name(t->type), (int)t->len, t->start);
+}

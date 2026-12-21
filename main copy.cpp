@@ -180,7 +180,7 @@ void parser_advance() {
 }
 
 void token_print(const Token *t) {
-	log("%4d %-7s '%.*s'", t->line, token_name(t->type), (int)t->len, t->start);
+	Log("%4d %-7s '%.*s'", t->line, token_name(t->type), (int)t->len, t->start);
 }
 
 Ast *parse_primary() {
@@ -268,7 +268,7 @@ Ast *parse_primary() {
 
 	if (token_match(TOK_EOF)) return null;
 	
-	log("unexpected token %s", token_name(cur.type));
+	Log("unexpected token %s", token_name(cur.type));
 	return null;
 }
 
@@ -318,7 +318,7 @@ static bool token_match(TokenType t) {
 // is current token is t, consume and return true, otherwise error and return false 
 static bool token_expect(TokenType t) {
 	if (cur.type != t) {
-		log("expected token %s, got %s", token_name(t), token_name(cur.type));
+		Log("expected token %s, got %s", token_name(t), token_name(cur.type));
 		return false;
 	}	
 	parser_advance();
@@ -401,23 +401,23 @@ void print_ast(const Ast* a, int d) {
 
 	switch (a->kind) {
 		case AST_NUM:
-			log("NUM %g", a->as.num.value);
+			Log("NUM %g", a->as.num.value);
 			break;
 		case AST_BINOP:
-			log("BINOP %s", token_name(a->as.binop.op));
+			Log("BINOP %s", token_name(a->as.binop.op));
 			print_ast(a->as.binop.lhs, d + 1);
 			print_ast(a->as.binop.rhs, d + 1);
 			break;
 		case AST_ID:
-			log("ID %.*s", a->as.id.len, a->as.id.name);
+			Log("ID %.*s", a->as.id.len, a->as.id.name);
 			break;
 		case AST_ASSIGN:
-			log("ASSIGN");
+			Log("ASSIGN");
 			print_ast(a->as.assign.target, d + 1);
 			print_ast(a->as.assign.value, d + 1);
 			break;
 		case AST_FN:
-			log("FN params=%zu", a->as.fn.params.count);
+			Log("FN params=%zu", a->as.fn.params.count);
 			for (usize i = 0; i < a->as.fn.params.count; i++) {
 				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);
 				fputs("PARAM ", stderr);
@@ -426,17 +426,17 @@ void print_ast(const Ast* a, int d) {
 			print_ast(a->as.fn.body, d + 1);
 			break;
 		case AST_BLOCK:
-			log("BLOCK");
+			Log("BLOCK");
 			for (usize i = 0; i < a->as.fn.params.count; i++) {
 				print_ast(a->as.block.stmts.items[i], d + 1);
 			}
 			break;
 		case AST_RETURN:
-			log("RETURN"); 
+			Log("RETURN"); 
 			print_ast(a->as.ret.value, d + 1);
 			break;
 		case AST_CALL:
-			log("CALL args=%zu", a->as.call.args.count);
+			Log("CALL args=%zu", a->as.call.args.count);
 			print_ast(a->as.call.callee, d + 1);
 			for (usize i = 0; i < a->as.call.args.count; i++) {
 				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);
@@ -445,7 +445,7 @@ void print_ast(const Ast* a, int d) {
 			}
 			break;
 		case AST_ECALL:
-			log("ECALL args=%zu", a->as.call.args.count);
+			Log("ECALL args=%zu", a->as.call.args.count);
 			print_ast(a->as.call.callee, d + 1);
 			for (usize i = 0; i < a->as.call.args.count; i++) {
 				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);
@@ -486,7 +486,7 @@ static Value y_call(Ast *a) {
 	
 	const char *name = a->as.call.callee->as.id.name;
 	usize len = a->as.call.callee->as.id.len;
-	log("execute ecall '%.*s' with args:", len, name);	
+	Log("execute ecall '%.*s' with args:", len, name);	
 	
 	for (int i = 0; i < args.count; i++) {
 		Ast *a = args.items[i];	
@@ -496,7 +496,7 @@ static Value y_call(Ast *a) {
 		resolved_args[i] = v.as.num;
 		
 		fputs("\t", stderr);
-		log("arg %g", resolved_args[i]);
+		Log("arg %g", resolved_args[i]);
 	}
 
 	if (len == sizeof("print") - 1 && memcmp(name, "print", len) == 0) {
@@ -570,10 +570,10 @@ static void execute() {
 		
 		if (i == 0) {
 			f64 **x = ht_find(&ht, "a");
-			log("%g", **x); 
+			Log("%g", **x); 
 		} else {
 			f64 **x = ht_find(&ht, "b");
-			log("%g", **x); 
+			Log("%g", **x); 
 		}
 
 		i++;
