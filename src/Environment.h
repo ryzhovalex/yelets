@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Value.h"
+
 struct CStrHash {
 	// @ai deepseek
     usize operator()(const char* s) const {
@@ -30,7 +32,7 @@ struct Environment {
 		for (const Environment* e = this; e; e = e->parent) {
 			auto it = e->data.find(name);
 			if (it != e->data.end()) {
-				return out->second;
+				return it->second;
 			}
 		}	
 		return Value{ .type = ValueType::Nil };
@@ -43,8 +45,8 @@ struct Environment {
 
 	bool Set(const char* name, Value v) {
 		for (Environment* e = this; e; e = e->parent) {
-			auto it = e->vars.find(name);
-			if (it != e->vars.end()) {
+			auto it = e->data.find(name);
+			if (it != e->data.end()) {
 				it->second = v;
 				return true;
 			}

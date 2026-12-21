@@ -15,6 +15,7 @@
 #include <optional>
 #include <fstream>
 #include <sstream>
+#include <cassert>
 
 using std::make_shared;
 using std::shared_ptr;
@@ -52,11 +53,11 @@ static_assert(sizeof(f64) == 8, "f64 must be 64 bits");
 
 using str = std::string;
 
-#define check(expr) do { if (!(expr)) return false; } while (0)
+#define Check(expr) do { if (!(expr)) return false; } while (0)
 // maybe, in future:
 // #define CHECK_LOG(expr) do { if (!(expr)) { Log(#expr); return false; } } while (0)
 
-#define checkc(expr) do { if (!(expr)) return 1; } while (0)
+#define Checkc(expr) do { if (!(expr)) return 1; } while (0)
 
 // like 37,585,282
 inline str NiceU64(u64 n) {

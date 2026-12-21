@@ -12,7 +12,7 @@ enum class AstType {
 	Return,
 	Call,
 	EmbeddedCall,
-	Function,
+	Fn,
 };
 
 struct Ast;
@@ -69,7 +69,7 @@ inline void PrintAst(const Ast* a, int d) {
 			PrintAst(a->as.assign.target, d + 1);
 			PrintAst(a->as.assign.value, d + 1);
 			break;
-		case AstType::Function:
+		case AstType::Fn:
 			Log("FUNCTION params=%zu", a->as.fn.params.count);
 			for (usize i = 0; i < a->as.fn.params.count; i++) {
 				for (int j = 0; j < d + 1; j++) fputs("  ", stderr);

@@ -92,7 +92,7 @@ public:
 	}
 	
 	Ast* ParseExpression() {
-		ParseAdd();
+		return ParseAdd();
 	}
 	
 	Ast* ParseBlock() {
@@ -200,11 +200,11 @@ public:
 			return e;
 		}
 	
-		if (TokenMatch(TokenType::Function)) {
+		if (TokenMatch(TokenType::Fn)) {
 			if (!TokenExpect(TokenType::LParen)) return nullptr;
 			if (!TokenExpect(TokenType::RParen)) return nullptr;  // @todo params handling will be here
 			Ast *body = ParseBlock();
-			Ast *fn = NewAst(AstType::Function);
+			Ast *fn = NewAst(AstType::Fn);
 			fn->as.fn.body = body;
 			return fn;
 		}

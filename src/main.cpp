@@ -1,5 +1,5 @@
 #define ARENA_IMPLEMENTATION
-#include "base.h"
+#include "Base.h"
 #include "Token.h"
 #include "Arena.h"
 #include "Ast.h"
@@ -52,9 +52,9 @@ int main(int argc, char** argv) {
 	char* src = ReadFile(argv[1], &len);
 	if (!src) return 1;
 
-	Parser parser();
-	Executor executor(parser);
-	executor.Execute();	
+	Parser parser{src, len};
+	Executor executor{parser};
+	Check(executor.Execute());	
 	
 	arena.Free();
 	free(src);

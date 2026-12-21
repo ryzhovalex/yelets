@@ -9,7 +9,7 @@ configuration = {
 }
 
     hello = fn(name) {
-    // Function blocks return their last statement instead of their binding-map.
+    // Fn blocks return their last statement instead of their binding-map.
     // Whether a block is a function or a value is decided contextually.
     f"hello {name}"
 

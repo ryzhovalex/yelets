@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Base.h"
 #include "Parser.h"
 #include "Environment.h"
 
@@ -10,17 +11,17 @@ public:
 	
 	Executor(Parser parser) : parser(parser) {}
 	
-	void Execute() {	
+	bool Execute() {	
 		parser.Advance();
 		
 		int i = 0;
 		for (;;) {
-			Ast* a = parse_stmt();
+			Ast* a = parser.ParseStatement();
 			if (a == nullptr) break;
 			
-			print_ast(a, 0);
+			PrintAst(a, 0);
 			Value v = ExecuteAst(a);
-			if (v.type == VAL_ERR) return 1;
+			if (v.type == ValueType::Err) return false;
 			
 			if (i == 0) {
 				v = env.Get("a");
@@ -32,6 +33,8 @@ public:
 	
 			i++;
 		}
+		
+		return true;
 	}
 
 private:
@@ -39,9 +42,9 @@ private:
 		parser.Next();
 	}	
 
-	Value Call(Ast *a) {
+	Value Call(const Ast* a) {
 		assert(a->kind == AstType::Call || a->kind == AstType::EmbeddedCall);
-		Ast_List args = a->as.call.args;
+		AstList args = a->as.call.args;
 		f64 *resolved_args = (f64*)malloc(args.count);
 		
 		const char *name = a->as.call.callee->as.id.name;
@@ -69,25 +72,25 @@ private:
 			printf("\n");
 		}
 		
-		return (Value) { .type = ValueType::Nil };
+		return Value{ .type = ValueType::Nil };
 	}
 	
-	Value ExecuteAst(const Ast *a) {
+	Value ExecuteAst(const Ast* a) {
 		switch (a->kind) {
 			case AstType::Num:
-				return (Value){ .type = ValueType::Num, .as.num = a->as.num.value };
+				return Value{ .type = ValueType::Num, .as = { .num = a->as.num.value } };
 	
 	        case AstType::Binop: {
 	            Value l = ExecuteAst(a->as.binop.lhs);
 	            Value r = ExecuteAst(a->as.binop.rhs);
 	            f64 x = l.as.num, y = r.as.num;
 	            switch (a->as.binop.op) {
-	                case TokenType::Plus:  return (Value){ .type = ValueType::Num, .as.num = x + y };
-	                case TokenType::Minus: return (Value){ .type = ValueType::Num, .as.num = x - y };
-	                case TokenType::Star:  return (Value){ .type = ValueType::Num, .as.num = x * y };
-	                case TokenType::Slash: return (Value){ .type = ValueType::Num, .as.num = y == 0 ? 0 : x / y };
+	                case TokenType::Plus:  return Value{ .type = ValueType::Num, .as = { .num = x + y } };
+	                case TokenType::Minus: return Value{ .type = ValueType::Num, .as = { .num = x - y } };
+	                case TokenType::Star:  return Value{ .type = ValueType::Num, .as = { .num = x * y } };
+	                case TokenType::Slash: return Value{ .type = ValueType::Num, .as = { .num = y == 0 ? 0 : x / y } };
 	            }
-				return val_err;
+				return ValueError;
 	        }
 	
 			case AstType::Assign: {
@@ -102,7 +105,7 @@ private:
 				memcpy(name, a->as.assign.target->as.id.name, len);
 				name[len] = '\0';
 				env.Set(name, v);
-				return (Value){ .type = ValueType::Nil };
+				return Value{ .type = ValueType::Nil };
 			}
 	
 			case AstType::Id: {
@@ -113,12 +116,12 @@ private:
 				return Call(a);
 			}
 		}	
-		return val_err;
+		return ValueError;
 	}
 
 	// Allocate a nul-terminated string out of non-nul-terminated.
 	char* Mallocs(const char *s, usize len) {
-		char *s2 = malloc(len + 1);
+		char* s2 = (char*)malloc(len + 1);
 		memcpy(s2, s, len);
 		s2[len] = '\0';
 		return s2;
@@ -128,10 +131,12 @@ private:
 		return env.Get(name);
 	}
 
-	Value ResolveIdFromAst(Ast *a) {
+	Value ResolveIdFromAst(const Ast* a) {
 		assert(a->kind == AstType::Id);
 		// @perf bad that we have to call allocs to prepare a string for resolve_id
-		const char *name = Mallocs(a->as.id.name, a->as.id.len);
+		//       possible solution to have proper nul-terminated names once we allocate them
+		//       in the Arena
+		char* name = Mallocs(a->as.id.name, a->as.id.len);
 		Value v = ResolveId(name);
 		free(name);
 		return v;
