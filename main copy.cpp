@@ -37,8 +37,8 @@ static Ast *parse_expr();
 static Ast *parse_primary();
 static Ast *new_ast();
 static Ast *new_ast_assign(Ast *target, Ast *value);
-static bool token_match(Token_Type t);
-static bool token_expect(Token_Type t);
+static bool token_match(TokenType t);
+static bool token_expect(TokenType t);
 static Value eval(const Ast *a);
 
 static Arena arena = {0};
@@ -117,7 +117,7 @@ char lexer_advance() {
 	return c;
 }
 
-Token make_token(Token_Type t, const char *start) {
+Token make_token(TokenType t, const char *start) {
 	return (Token){
 		t, start, (usize)(lexer.cur - start), lexer.line
 	};
@@ -276,7 +276,7 @@ Ast *parse_mul() {
 	Ast *left = parse_primary();	
 	if (!left) return null;
 	while (cur.type == TOK_STAR || cur.type == TOK_SLASH) {
-		Token_Type op = cur.type;
+		TokenType op = cur.type;
 		parser_advance();
 		Ast *right = parse_primary();
 		if (!right) return null;
@@ -294,7 +294,7 @@ Ast *parse_add() {
 	Ast *left = parse_mul();
 	if (!left) return null;
 	while (cur.type == TOK_PLUS || cur.type == TOK_MINUS) {
-		Token_Type op = cur.type;
+		TokenType op = cur.type;
 		parser_advance();
 		Ast *right = parse_mul();
 		if (!right) return null;
@@ -309,14 +309,14 @@ Ast *parse_add() {
 }
 
 // if current token is t, consume and return true, otherwise just return false
-static bool token_match(Token_Type t) {
+static bool token_match(TokenType t) {
 	if (cur.type != t) return false;
 	parser_advance();
 	return true;
 }
 
 // is current token is t, consume and return true, otherwise error and return false 
-static bool token_expect(Token_Type t) {
+static bool token_expect(TokenType t) {
 	if (cur.type != t) {
 		log("expected token %s, got %s", token_name(t), token_name(cur.type));
 		return false;
@@ -379,7 +379,7 @@ static Ast *new_ast(Ast_Kind k) {
 	return a;
 }
 
-static Ast *new_ast_binop(Token_Type op, Ast *l, Ast *r) {
+static Ast *new_ast_binop(TokenType op, Ast *l, Ast *r) {
 	Ast *a = new_ast(AST_BINOP);	
 	a->as.binop.lhs = l;
 	a->as.binop.rhs = r;
@@ -610,6 +610,7 @@ int main(int argc, char **argv) {
 	free(src);
 	return 0;
 }
+
 
 
 
