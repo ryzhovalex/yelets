@@ -3,7 +3,8 @@
 #include "Token.h"
 #include "Arena.h"
 #include "Ast.h"
-#include "Lexer.h"
+#include "Parser.h"
+#include "Executor.h"
 
 Arena arena;
 
@@ -45,8 +46,8 @@ char* ReadFile(const char* path, usize* out_len) {
 }
 
 int main() {
-	Lexer lexer();
 	Parser parser();
+	Executor executor(parser);
 	
 	return 0;
 }

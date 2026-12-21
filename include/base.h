@@ -58,7 +58,8 @@ using str = std::string;
 
 #define checkc(expr) do { if (!(expr)) return 1; } while (0)
 
-inline str nice_u64(u64 n) {
+// like 37,585,282
+inline str NiceU64(u64 n) {
 	str s = std::to_string(n);
 	for (int i = static_cast<int>(s.size()) - 3; i > 0; i -= 3) {
 		s.insert(static_cast<usize>(i), ",");
@@ -74,7 +75,7 @@ inline void Log(std::format_string<Args...> fmt, Args&&... args) {
     std::fprintf(stderr, "%s\n", msg.c_str());
 }
 
-inline std::string Trim(const std::string& s) {
+inline str Trim(const str& s) {
     usize a = 0, b = s.size();
     // cast to unsigned char, isspace on negative char is UB
     while (a < b && std::isspace((unsigned char)s[a]))   ++a;
